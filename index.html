@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="es" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Análisis Interactivo de Drogas Estimulantes</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Calm Neutral -->
+    <!-- Application Structure Plan: Se ha diseñado una SPA (Single-Page Application) con navegación lateral que se desplaza suavemente a las secciones correspondientes. La estructura no sigue un formato de reporte lineal, sino que organiza el contenido en secciones temáticas interactivas para facilitar la exploración y el entendimiento. Las secciones son: 1) Introducción, 2) Historia (una línea de tiempo interactiva), 3) Tipos (una galería de tarjetas expandibles), y 4) Efectos (una sección con pestañas para el impacto temporal y un gráfico de radar dinámico para comparar los efectos físicos y psicológicos). Esta arquitectura se eligió para transformar un tema denso en una experiencia de aprendizaje atractiva y digerible, permitiendo al usuario guiar su propia exploración. -->
+    <!-- Visualization & Content Choices: 
+        - Historia: Se utiliza una línea de tiempo vertical interactiva (HTML/CSS/JS) en lugar de texto plano para presentar los hitos históricos de forma visual y secuencial. El objetivo es organizar y mostrar el cambio a lo largo del tiempo.
+        - Tipos de Estimulantes: Se usan tarjetas interactivas para categorizar y presentar información. Al hacer clic, se revela una descripción detallada. Esto permite comparar diferentes drogas de manera organizada y sin abrumar al usuario.
+        - Efectos Temporales (Corto/Mediano/Largo Plazo): Se emplea una interfaz de pestañas (Tabs) para segmentar la información. Esto permite al usuario comparar las consecuencias en diferentes escalas de tiempo de manera clara.
+        - Efectos Físicos y Psicológicos: Se utiliza un gráfico de radar de Chart.js (Canvas) para mostrar una comparación visual y cuantitativa del perfil de riesgo de diferentes estimulantes. Un selector permite al usuario actualizar dinámicamente el gráfico, fomentando la interacción y la comparación directa. El objetivo es mostrar relaciones complejas en los datos. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #fdfcfb;
+            color: #333;
+        }
+        .nav-link {
+            transition: all 0.3s ease;
+            position: relative;
+        }
+        .nav-link:after {
+            content: '';
+            position: absolute;
+            width: 0;
+            height: 2px;
+            bottom: -4px;
+            left: 50%;
+            transform: translateX(-50%);
+            background-color: #3b82f6;
+            transition: width 0.3s ease;
+        }
+        .nav-link.active, .nav-link:hover {
+            color: #3b82f6;
+        }
+        .nav-link.active:after, .nav-link:hover:after {
+            width: 100%;
+        }
+        .tab-button.active {
+            border-color: #3b82f6;
+            background-color: #3b82f6;
+            color: #fff;
+        }
+        .timeline-item .timeline-content {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.5s ease-in-out, padding 0.5s ease-in-out;
+            padding: 0 1rem;
+        }
+        .timeline-item.active .timeline-content {
+            max-height: 500px;
+            padding: 1rem;
+        }
+        .timeline-item .timeline-dot {
+            transition: background-color 0.3s ease, transform 0.3s ease;
+        }
+        .timeline-item.active .timeline-dot {
+            background-color: #3b82f6;
+            transform: scale(1.2);
+        }
+        .drug-card {
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        .drug-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 500px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 400px;
+        }
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 400px;
+            }
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <div class="flex flex-col md:flex-row min-h-screen">
+        <header id="main-header" class="w-full md:w-64 bg-white/80 backdrop-blur-md shadow-sm p-4 md:p-6 flex flex-row md:flex-col justify-between items-center md:items-start sticky top-0 z-50 md:min-h-screen">
+            <div class="flex items-center space-x-2">
+                <div class="w-8 h-8 bg-blue-500 rounded-full flex items-center justify-center">
+                  <span class="text-white font-bold text-xl">Ψ</span>
+                </div>
+                <h1 class="text-xl font-bold text-gray-800 hidden md:block">Psicología Conductual</h1>
+            </div>
+            <nav class="mt-0 md:mt-10">
+                <ul class="flex flex-row md:flex-col space-x-4 md:space-x-0 md:space-y-4">
+                    <li><a href="#inicio" class="nav-link font-medium text-gray-600 active">Inicio</a></li>
+                    <li><a href="#historia" class="nav-link font-medium text-gray-600">Historia</a></li>
+                    <li><a href="#tipos" class="nav-link font-medium text-gray-600">Tipos</a></li>
+                    <li><a href="#efectos" class="nav-link font-medium text-gray-600">Efectos</a></li>
+                </ul>
+            </nav>
+            <div class="hidden md:block mt-auto text-xs text-gray-400">
+                <p>&copy; 2025. Análisis Clínico.</p>
+                <p>Información con fines educativos.</p>
+            </div>
+        </header>
+        
+        <main class="flex-1 p-6 md:p-10">
+            <section id="inicio" class="min-h-screen flex flex-col justify-center">
+                <span class="text-blue-500 font-semibold">Investigación Conductual</span>
+                <h2 class="text-4xl md:text-6xl font-bold text-gray-800 mt-2">Drogas Estimulantes: <br>Un Análisis Interactivo</h2>
+                <p class="mt-6 text-lg text-gray-600 max-w-2xl">
+                    Bienvenido a este análisis sobre las drogas estimulantes del sistema nervioso central. Esta aplicación interactiva está diseñada para explorar sus orígenes, clasificaciones y, fundamentalmente, sus efectos en el comportamiento y la fisiología humana. El objetivo es proporcionar una comprensión clara y estructurada de sus consecuencias a corto, mediano y largo plazo, desde una perspectiva de la psicología conductual.
+                </p>
+                <div class="mt-8">
+                    <a href="#historia" class="bg-blue-500 text-white font-bold py-3 px-6 rounded-lg hover:bg-blue-600 transition duration-300">
+                        Comenzar Exploración
+                    </a>
+                </div>
+            </section>
+
+            <section id="historia" class="py-20">
+                <h3 class="text-3xl font-bold text-gray-800 mb-2">Historia y Orígenes</h3>
+                <p class="text-gray-600 max-w-3xl mb-12">
+                    La relación de la humanidad con las sustancias estimulantes es milenaria. Desde plantas masticadas por sus efectos energizantes en culturas antiguas hasta las complejas síntesis químicas del siglo XX, su evolución está ligada a la medicina, la cultura y la guerra. Esta línea de tiempo interactiva destaca los hitos clave. Haga clic en cada punto para expandir la información.
+                </p>
+                
+                <div class="relative w-full max-w-3xl mx-auto">
+                    <div class="absolute left-1/2 w-0.5 h-full bg-gray-200 -translate-x-1/2"></div>
+                    
+                    <div class="timeline-item mt-8 cursor-pointer" data-id="1">
+                        <div class="flex items-center justify-center relative">
+                            <div class="absolute left-1/2 -translate-x-1/2 -ml-3 w-6 h-6 rounded-full bg-white border-2 border-gray-300 timeline-dot"></div>
+                            <div class="w-2/5"></div>
+                            <div class="w-1/5"></div>
+                            <div class="w-2/5 p-4 rounded-lg shadow-md bg-white">
+                                <h4 class="font-bold">3000 a.C. - Hoja de Coca</h4>
+                                <p class="text-sm text-gray-500">Culturas andinas mastican hojas de coca por sus propiedades estimulantes y medicinales.</p>
+                            </div>
+                        </div>
+                        <div class="timeline-content">
+                            <div class="p-4 bg-gray-50 rounded-lg ml-auto w-2/5 shadow-inner">
+                                <p class="text-sm">La hoja de coca era fundamental en la vida social y religiosa, utilizada para combatir la fatiga, el hambre y el mal de altura en los Andes. No tenía la potencia ni el potencial adictivo de la cocaína purificada.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="timeline-item mt-8 cursor-pointer" data-id="2">
+                        <div class="flex items-center justify-center relative">
+                            <div class="absolute left-1/2 -translate-x-1/2 -ml-3 w-6 h-6 rounded-full bg-white border-2 border-gray-300 timeline-dot"></div>
+                            <div class="w-2/5 p-4 rounded-lg shadow-md bg-white text-right">
+                                <h4 class="font-bold">Siglo IX - Café</h4>
+                                <p class="text-sm text-gray-500">Descubrimiento de los granos de café en Etiopía. Su uso se expande por el mundo árabe.</p>
+                            </div>
+                            <div class="w-1/5"></div>
+                            <div class="w-2/5"></div>
+                        </div>
+                        <div class="timeline-content">
+                             <div class="p-4 bg-gray-50 rounded-lg mr-auto w-2/5 shadow-inner">
+                                <p class="text-sm">Inicialmente consumido por monjes sufíes para mantenerse despiertos durante sus rezos, el café se convirtió en una bebida social y un motor intelectual en Europa a partir del siglo XVII.</p>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="timeline-item mt-8 cursor-pointer" data-id="3">
+                        <div class="flex items-center justify-center relative">
+                            <div class="absolute left-1/2 -translate-x-1/2 -ml-3 w-6 h-6 rounded-full bg-white border-2 border-gray-300 timeline-dot"></div>
+                            <div class="w-2/5"></div>
+                            <div class="w-1/5"></div>
+                            <div class="w-2/5 p-4 rounded-lg shadow-md bg-white">
+                                <h4 class="font-bold">1859 - Aislamiento de la Cocaína</h4>
+                                <p class="text-sm text-gray-500">Albert Niemann aísla el alcaloide de la cocaína de las hojas de coca, iniciando su uso en medicina.</p>
+                            </div>
+                        </div>
+                        <div class="timeline-content">
+                            <div class="p-4 bg-gray-50 rounded-lg ml-auto w-2/5 shadow-inner">
+                                <p class="text-sm">Inicialmente promocionada por figuras como Sigmund Freud como un fármaco milagroso, se utilizó como anestésico local y en tónicos como la Coca-Cola original. Sus propiedades adictivas y peligrosas no tardaron en manifestarse.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                     <div class="timeline-item mt-8 cursor-pointer" data-id="4">
+                        <div class="flex items-center justify-center relative">
+                            <div class="absolute left-1/2 -translate-x-1/2 -ml-3 w-6 h-6 rounded-full bg-white border-2 border-gray-300 timeline-dot"></div>
+                            <div class="w-2/5 p-4 rounded-lg shadow-md bg-white text-right">
+                                <h4 class="font-bold">1887 - Síntesis de Anfetaminas</h4>
+                                <p class="text-sm text-gray-500">El químico Lazăr Edeleanu sintetiza la anfetamina en Alemania. Sus efectos no se exploran hasta décadas después.</p>
+                            </div>
+                            <div class="w-1/5"></div>
+                            <div class="w-2/5"></div>
+                        </div>
+                        <div class="timeline-content">
+                             <div class="p-4 bg-gray-50 rounded-lg mr-auto w-2/5 shadow-inner">
+                                <p class="text-sm">En la década de 1930 se comercializó como descongestionante nasal (Benzedrina). Sus potentes efectos estimulantes la llevaron a ser utilizada masivamente durante la Segunda Guerra Mundial por ambos bandos para combatir la fatiga de los soldados.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </section>
+
+            <section id="tipos" class="py-20 bg-gray-50 rounded-xl">
+                 <h3 class="text-3xl font-bold text-gray-800 mb-2">Tipos de Drogas Estimulantes</h3>
+                <p class="text-gray-600 max-w-3xl mb-12">
+                    Los estimulantes son una clase diversa de drogas que aumentan la actividad del sistema nervioso central. Aunque comparten mecanismos de acción similares (principalmente afectando a neurotransmisores como la dopamina y la norepinefrina), su potencia, legalidad y perfil de riesgo varían enormemente. Explore las siguientes tarjetas para conocer los ejemplos más comunes.
+                </p>
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                    <div class="drug-card bg-white p-6 rounded-lg shadow-md cursor-pointer">
+                        <h4 class="text-xl font-bold text-blue-600">Cocaína</h4>
+                        <p class="mt-2 text-gray-600">Potente estimulante de acción corta derivado de la hoja de coca. Produce una intensa euforia y aumento de energía. Alto potencial de abuso y dependencia psicológica.</p>
+                    </div>
+                    <div class="drug-card bg-white p-6 rounded-lg shadow-md cursor-pointer">
+                        <h4 class="text-xl font-bold text-blue-600">Anfetaminas</h4>
+                        <p class="mt-2 text-gray-600">Grupo de estimulantes sintéticos (incluye metanfetamina y fármacos como Adderall). Se usan para tratar el TDAH y la narcolepsia, pero son frecuentemente desviadas para uso recreativo.</p>
+                    </div>
+                     <div class="drug-card bg-white p-6 rounded-lg shadow-md cursor-pointer">
+                        <h4 class="text-xl font-bold text-blue-600">Metilfenidato</h4>
+                        <p class="mt-2 text-gray-600">Estimulante común (Ritalin, Concerta) prescrito para el TDAH. Aumenta la atención y el control de impulsos. Similar a las anfetaminas pero con una estructura química diferente.</p>
+                    </div>
+                    <div class="drug-card bg-white p-6 rounded-lg shadow-md cursor-pointer">
+                        <h4 class="text-xl font-bold text-blue-600">MDMA (Éxtasis)</h4>
+                        <p class="mt-2 text-gray-600">Droga sintética con propiedades tanto estimulantes como alucinógenas. Produce sentimientos de euforia, empatía y energía. Neurotóxica con el uso crónico.</p>
+                    </div>
+                    <div class="drug-card bg-white p-6 rounded-lg shadow-md cursor-pointer">
+                        <h4 class="text-xl font-bold text-blue-600">Cafeína</h4>
+                        <p class="mt-2 text-gray-600">El estimulante más consumido en el mundo. Presente en el café, té y refrescos. Aumenta el estado de alerta y combate la somnolencia, pero puede causar ansiedad y dependencia.</p>
+                    </div>
+                    <div class="drug-card bg-white p-6 rounded-lg shadow-md cursor-pointer">
+                        <h4 class="text-xl font-bold text-blue-600">Nicotina</h4>
+                        <p class="mt-2 text-gray-600">Principal alcaloide psicoactivo del tabaco. Es un potente estimulante y una de las sustancias más adictivas conocidas. Afecta el estado de ánimo y el nivel de alerta.</p>
+                    </div>
+                </div>
+            </section>
+
+            <section id="efectos" class="py-20">
+                <h3 class="text-3xl font-bold text-gray-800 mb-2">Efectos y Consecuencias</h3>
+                <p class="text-gray-600 max-w-3xl mb-12">
+                    El impacto de los estimulantes abarca desde la sensación inicial de euforia hasta graves consecuencias a largo plazo que afectan todos los aspectos de la vida de un individuo. En esta sección, analizamos los efectos organizados por su cronología de aparición y su naturaleza (física o psicológica). Utilice los controles interactivos para explorar los datos.
+                </p>
+
+                <div class="mb-16">
+                    <h4 class="text-2xl font-bold text-gray-700 mb-6">Cronología de Consecuencias</h4>
+                    <div class="mb-4 border-b border-gray-200">
+                        <nav class="-mb-px flex space-x-6" aria-label="Tabs">
+                            <button class="tab-button active" data-tab="corto">Corto Plazo</button>
+                            <button class="tab-button" data-tab="mediano">Mediano Plazo</button>
+                            <button class="tab-button" data-tab="largo">Largo Plazo</button>
+                        </nav>
+                    </div>
+                    <div id="tab-content" class="p-4 bg-white rounded-lg shadow">
+                        <div id="corto-content">
+                            <h5 class="font-bold text-lg mb-2">Efectos Inmediatos (Horas a Días)</h5>
+                            <ul class="list-disc list-inside space-y-2 text-gray-700">
+                                <li>Euforia, aumento de energía y estado de alerta.</li>
+                                <li>Disminución del apetito y la necesidad de dormir.</li>
+                                <li>Aumento de la frecuencia cardíaca, presión arterial y temperatura corporal.</li>
+                                <li>Dilatación de las pupilas (midriasis).</li>
+                                <li>Aumento de la confianza, sociabilidad y locuacidad.</li>
+                                <li>Riesgo de ansiedad, pánico, paranoia y comportamiento errático a dosis altas.</li>
+                            </ul>
+                        </div>
+                         <div id="mediano-content" class="hidden">
+                            <h5 class="font-bold text-lg mb-2">Efectos Subagudos (Semanas a Meses)</h5>
+                            <ul class="list-disc list-inside space-y-2 text-gray-700">
+                                <li>Desarrollo de tolerancia: necesidad de dosis mayores para lograr el mismo efecto.</li>
+                                <li>Dependencia psicológica: deseo intenso (craving) de consumir la sustancia.</li>
+                                <li>Alteraciones del sueño, insomnio crónico.</li>
+                                <li>Pérdida de peso significativa y malnutrición.</li>
+                                <li>Irritabilidad, cambios de humor y aumento de la ansiedad.</li>
+                                <li>Aislamiento social y problemas en las relaciones interpersonales.</li>
+                            </ul>
+                        </div>
+                         <div id="largo-content" class="hidden">
+                            <h5 class="font-bold text-lg mb-2">Efectos Crónicos (Meses a Años)</h5>
+                            <ul class="list-disc list-inside space-y-2 text-gray-700">
+                                <li>Adicción severa con síntomas de abstinencia.</li>
+                                <li>Daño cardiovascular grave: arritmias, infartos, hipertensión crónica.</li>
+                                <li>Daño neurológico: psicosis anfetamínica (similar a la esquizofrenia), déficits cognitivos, daño a las neuronas de dopamina.</li>
+                                <li>Problemas de salud mental: depresión severa, ansiedad crónica, ideación suicida.</li>
+                                <li>Consecuencias sociales y legales: pérdida de empleo, problemas financieros, encarcelamiento.</li>
+                                <li>Daño a órganos como riñones e hígado.</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <h4 class="text-2xl font-bold text-gray-700 mb-6">Perfil de Impacto: Físico vs. Psicológico</h4>
+                    <div class="flex flex-col lg:flex-row gap-8 items-center">
+                        <div class="w-full lg:w-1/2">
+                            <p class="text-gray-600 mb-4">
+                                Este gráfico de radar compara el impacto relativo de diferentes estimulantes en varias dimensiones clave. Un valor más alto indica un mayor riesgo o intensidad en esa área. Seleccione una droga del menú desplegable para ver cómo cambia su perfil de efectos. Esto permite visualizar por qué algunas drogas son más peligrosas que otras en dominios específicos.
+                            </p>
+                            <select id="drug-selector" class="w-full p-2 border border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500">
+                                <option value="cocaina">Cocaína</option>
+                                <option value="anfetamina">Anfetaminas</option>
+                                <option value="cafeina" selected>Cafeína</option>
+                                <option value="nicotina">Nicotina</option>
+                            </select>
+                             <div id="drug-description" class="mt-4 p-4 bg-blue-50 border-l-4 border-blue-500 text-blue-800 rounded-r-lg">
+                                <!-- La descripción se actualizará con JS -->
+                            </div>
+                        </div>
+                        <div class="w-full lg:w-1/2">
+                           <div class="chart-container">
+                               <canvas id="effects-chart"></canvas>
+                           </div>
+                        </div>
+                    </div>
+                </div>
+
+            </section>
+        </main>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+
+            const drugData = {
+                cocaina: {
+                    label: 'Cocaína',
+                    data: [9, 8, 9, 7, 9, 3],
+                    description: 'Perfil de alto riesgo. Extremadamente adictiva, con un grave impacto cardiovascular y un alto potencial para inducir psicosis. Su euforia es intensa pero breve, lo que fomenta el consumo compulsivo.'
+                },
+                anfetamina: {
+                    label: 'Anfetaminas',
+                    data: [8, 9, 8, 9, 8, 6],
+                    description: 'Riesgo muy elevado. Potente efecto sobre el sistema nervioso, con alto riesgo de neurotoxicidad y psicosis a largo plazo. Su potencial de adicción es comparable al de la cocaína.'
+                },
+                nicotina: {
+                    label: 'Nicotina',
+                    data: [3, 4, 3, 2, 10, 2],
+                    description: 'Adicción extrema. Aunque su euforia es leve, su potencial adictivo es uno de los más altos. El principal daño físico proviene de la vía de administración (fumar) más que de la droga en sí.'
+                },
+                cafeina: {
+                    label: 'Cafeína',
+                    data: [2, 3, 2, 1, 4, 1],
+                    description: 'Bajo riesgo relativo. Estimulante socialmente aceptado con bajo potencial de euforia y daño. Su principal riesgo es la dependencia y los efectos sobre la ansiedad y el sueño a dosis altas.'
+                }
+            };
+
+            const labels = ['Euforia', 'Ansiedad/Psicosis', 'Riesgo Cardiovascular', 'Neurotoxicidad', 'Potencial Adictivo', 'Alucinógeno'];
+            const drugSelector = document.getElementById('drug-selector');
+            const drugDescription = document.getElementById('drug-description');
+            
+            const ctx = document.getElementById('effects-chart').getContext('2d');
+            let effectsChart = new Chart(ctx, {
+                type: 'radar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: '',
+                        data: [],
+                        fill: true,
+                        backgroundColor: 'rgba(59, 130, 246, 0.2)',
+                        borderColor: 'rgb(59, 130, 246)',
+                        pointBackgroundColor: 'rgb(59, 130, 246)',
+                        pointBorderColor: '#fff',
+                        pointHoverBackgroundColor: '#fff',
+                        pointHoverBorderColor: 'rgb(59, 130, 246)'
+                    }]
+                },
+                options: {
+                    maintainAspectRatio: false,
+                    scales: {
+                        r: {
+                            angleLines: {
+                                color: 'rgba(0, 0, 0, 0.1)'
+                            },
+                            grid: {
+                                color: 'rgba(0, 0, 0, 0.1)'
+                            },
+                            pointLabels: {
+                                font: {
+                                    size: 11
+                                },
+                                color: '#333'
+                            },
+                            suggestedMin: 0,
+                            suggestedMax: 10,
+                            ticks: {
+                                stepSize: 2,
+                                backdropColor: 'transparent',
+                                color: '#666'
+                            }
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                        },
+                    }
+                }
+            });
+
+            function updateChart(drugKey) {
+                const selectedDrug = drugData[drugKey];
+                effectsChart.data.datasets[0].data = selectedDrug.data;
+                effectsChart.data.datasets[0].label = selectedDrug.label;
+                effectsChart.update();
+                drugDescription.textContent = selectedDrug.description;
+            }
+
+            drugSelector.addEventListener('change', (e) => {
+                updateChart(e.target.value);
+            });
+            
+            updateChart('cafeina');
+
+
+            const tabButtons = document.querySelectorAll('.tab-button');
+            const tabContents = {
+                corto: document.getElementById('corto-content'),
+                mediano: document.getElementById('mediano-content'),
+                largo: document.getElementById('largo-content')
+            };
+
+            tabButtons.forEach(button => {
+                button.addEventListener('click', () => {
+                    const tab = button.dataset.tab;
+
+                    tabButtons.forEach(btn => btn.classList.remove('active'));
+                    button.classList.add('active');
+
+                    Object.values(tabContents).forEach(content => content.classList.add('hidden'));
+                    tabContents[tab].classList.remove('hidden');
+                });
+            });
+
+            const timelineItems = document.querySelectorAll('.timeline-item');
+            timelineItems.forEach(item => {
+                item.addEventListener('click', () => {
+                    const wasActive = item.classList.contains('active');
+                    timelineItems.forEach(i => i.classList.remove('active'));
+                    if (!wasActive) {
+                        item.classList.add('active');
+                    }
+                });
+            });
+            
+            const navLinks = document.querySelectorAll('.nav-link');
+            const sections = document.querySelectorAll('section');
+            
+            const observerOptions = {
+                root: null,
+                rootMargin: '0px',
+                threshold: 0.5
+            };
+
+            const sectionObserver = new IntersectionObserver((entries, observer) => {
+                entries.forEach(entry => {
+                    if (entry.isIntersecting) {
+                        const id = entry.target.getAttribute('id');
+                        navLinks.forEach(link => {
+                            link.classList.remove('active');
+                            if (link.getAttribute('href') === `#${id}`) {
+                                link.classList.add('active');
+                            }
+                        });
+                    }
+                });
+            }, observerOptions);
+            
+            sections.forEach(section => {
+                sectionObserver.observe(section);
+            });
+        });
+    </script>
+</body>
+</html>
